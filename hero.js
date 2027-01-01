@@ -8,14 +8,8 @@
     button.title = button.getAttribute('aria-label')
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const picker = get('riff')
-  const requested = new URLSearchParams(location.search).get('riff')
-  if ([...picker.options].some(o => o.value === requested)) picker.value = requested
-  function makeThread() {
-    const renderer = ['jelly', 'stratum'].includes(picker.value) ? window.neon : window.astra
-    return renderer(canvas, picker.value)
-  }
-  let thread = makeThread()
+  const thread = earthStrip(canvas)
+  if (!thread) return
   let order = 4
   let phase = 0
   let playing = !reduced.matches
@@ -44,7 +38,6 @@
 
   function schedule() {
     cancelAnimationFrame(frame)
-    thread.setPlaying(playing && visible)
     last = 0
     if (playing && visible && !dragging) frame = requestAnimationFrame(tick)
   }
@@ -103,20 +96,7 @@
     schedule()
   }).observe(canvas)
 
-  picker.onchange = () => {
-    thread.destroy()
-    thread = makeThread()
-    thread.setOrder(order)
-    show(phase)
-    schedule()
-    const url = new URL(location.href)
-    url.searchParams.set('riff', picker.value)
-    history.replaceState(null, '', url)
-  }
-
   resolution(order)
   show(0)
   playback(playing)
-  root.classList.add('ready')
-  root.querySelector('.controls').hidden = false
 })()

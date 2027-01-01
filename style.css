@@ -79,7 +79,8 @@ details p {margin-top:20px}
 /* Earth to Hilbert */
 .instrument {min-width:0}
 .planet {aspect-ratio:1;margin:auto}
-.planet canvas {position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.planet canvas {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.ready .planet canvas {pointer-events:auto}
 .planet canvas:active {cursor:grabbing}
 .ready .planet img,.ready .planet svg {display:none}
 .controls {width:min(100%,406px);margin:auto;font:13px var(--mono)}
@@ -102,5 +103,4 @@ details p {margin-top:20px}
   .transport button {width:34px}
 }
 .hint {display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
-.hint select {font:inherit;color:var(--amber);background:#030609;border:none;cursor:pointer;padding:6px 0}
 @media(max-width:370px){.hint {font-size:11px;gap:6px}}
