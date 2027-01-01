@@ -11,7 +11,11 @@
   const picker = get('riff')
   const requested = new URLSearchParams(location.search).get('riff')
   if ([...picker.options].some(o => o.value === requested)) picker.value = requested
-  let thread = window.astra(canvas, picker.value)
+  function makeThread() {
+    const renderer = ['jelly', 'stratum'].includes(picker.value) ? window.neon : window.astra
+    return renderer(canvas, picker.value)
+  }
+  let thread = makeThread()
   let order = 4
   let phase = 0
   let playing = !reduced.matches
@@ -40,7 +44,7 @@
 
   function schedule() {
     cancelAnimationFrame(frame)
-    thread.setPlaying?.(playing && visible)
+    thread.setPlaying(playing && visible)
     last = 0
     if (playing && visible && !dragging) frame = requestAnimationFrame(tick)
   }
@@ -101,7 +105,7 @@
 
   picker.onchange = () => {
     thread.destroy()
-    thread = window.astra(canvas, picker.value)
+    thread = makeThread()
     thread.setOrder(order)
     show(phase)
     schedule()

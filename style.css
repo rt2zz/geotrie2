@@ -14,8 +14,8 @@ a:hover,summary:hover {color:white}
 .banner {text-align:center;padding:11px 4px;border-bottom:1px solid #433427;background:#17120e;color:#e8d8c5;font:clamp(11px,2.65vw,14px)/1.6 var(--mono)}
 .banner a,.notes,em,h2,.label,summary,td b {color:var(--amber)}
 header {display:grid;grid-template-columns:1fr 49%;align-items:center;padding:32px 0}
-.planet {position:relative;mix-blend-mode:screen;color:#c99457}
-.planet img {display:block;width:100%;height:auto;mask-image:radial-gradient(closest-side,black 85%,transparent)}
+.planet {position:relative;color:#c99457}
+.planet img {mix-blend-mode:screen;display:block;width:100%;height:auto;mask-image:radial-gradient(closest-side,black 85%,transparent)}
 .planet svg {position:absolute;inset:0;width:100%}
 h1,h2,p {margin:0}
 h1 {font:normal clamp(70px,11vw,132px)/1 var(--serif);letter-spacing:-.065em;margin:18px 0 24px -.04em;color:var(--paper)}
