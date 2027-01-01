@@ -1,6 +1,6 @@
 // Each Hilbert cell has a central patch and a bridge to each neighbor in
 // traversal order. Closing the cuts expands the patches to tile the sphere.
-function earthStrip(canvas) {
+function earthStrip(canvas, onReady) {
   const gl = canvas.getContext('webgl', {alpha:true, antialias:true})
   if (!gl) return null
   const program = gl.createProgram()
@@ -13,71 +13,52 @@ function earthStrip(canvas) {
   }
   shader(gl.VERTEX_SHADER, `
     attribute vec2 original, opened;
-    attribute float along, bottom, wall;
-    uniform float phase, n, grab, tug;
-    uniform vec2 pull;
+    attribute float bottom, wall, edge;
+    uniform float phase;
     varying vec2 uv;
     varying vec3 normal;
-    varying float depth, side, index, cut;
-
+    varying float depth, side, distanceToCut;
     void main() {
-      float bend = smoothstep(.28,1.,phase);
-      float gap = smoothstep(.0,.44,phase);
-      float distance = (along-grab)/max(1.4,n*.20);
-      float influence = exp(-distance*distance);
-      cut = max(gap, tug * smoothstep(.0,.2,influence));
-      uv = mix(original, opened, cut);
-      float lat = (0.5-uv.y)*3.14159265;
-      float arc = max(.001,3.14159265*(1.-bend));
-      float lon = (uv.x*2.-1.)*arc;
-      float r = mix(cos(lat),1.,bend);
-      vec3 p = vec3(r*sin(lon)/sin(min(arc,1.5707963)),
-                    mix(sin(lat),1.-2.*uv.y,bend), r*cos(lon));
+      uv = mix(original, opened, phase);
+      float lat = (.5-uv.y)*3.14159265;
+      float lon = (uv.x-.5)*6.2831853-.15;
       normal = vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon));
-      normal = normalize(mix(normal,vec3(0,0,1),bend));
-      float tilt = .39*(1.-bend);
-      mat2 turn = mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
-      p.yz = turn*p.yz;
-      normal.yz = turn*normal.yz;
-      float roll = .17*(1.-bend);
-      mat2 spin = mat2(cos(roll),sin(roll),-sin(roll),cos(roll));
-      p.xy = spin*p.xy;
-      normal.xy = spin*normal.xy;
-      p *= .81;
-      p -= bottom*cut*min(.08,.58/n)*(normal + vec3(-.37,.48,0.));
-      p.xy += influence*pull;
-      p.z += influence*min(.62,length(pull)*1.6);
-      gl_Position = vec4(p.xy,-p.z*.52,1.);
+      normal.yz = mat2(cos(.39),sin(.39),-sin(.39),cos(.39))*normal.yz;
+      normal.xy = mat2(cos(.17),sin(.17),-sin(.17),cos(.17))*normal.xy;
+      vec3 p = normal * .82 * (1.-bottom*.985);
+      gl_Position = vec4(p.xy,-p.z,1.);
       depth = bottom;
       side = wall;
-      index = along;
+      distanceToCut = edge;
     }
   `)
   shader(gl.FRAGMENT_SHADER, `
     precision highp float;
     uniform sampler2D earth;
-    uniform bool picking;
     uniform float phase;
     varying vec2 uv;
     varying vec3 normal;
-    varying float depth, side, index, cut;
+    varying float depth, side, distanceToCut;
     void main() {
-      if (picking) {
-        float id = floor(index*8.+.5)+1.;
-        gl_FragColor = vec4(mod(id,256.),floor(id/256.),0.,255.)/255.;
-        return;
-      }
       vec3 N = normalize(normal);
+      if (N.z < 0.) discard;
       float light = max(0.,dot(N,normalize(vec3(-.64,.55,.71))));
-      vec3 land = texture2D(earth,uv).rgb;
-      float rim = pow(1.-abs(N.z),3.);
-      vec3 color = land*(.26+light*1.14+(.15-.33*light)*cut);
-      color += vec3(.19,.52,1.)*rim*(.36+light)*(1.-phase);
-      color += vec3(.01,.04,.09)*cut;
+      vec3 color;
       if (side > .5) {
-        color = mix(vec3(1.,.63,.21),vec3(.25,.084,.026),sqrt(depth));
-        color += vec3(.28,.32,.22)*exp(-depth*13.);
-        color *= .65+.35*light;
+        // A cool broken crust with an incandescent mantle below it.
+        float strata = .86+.14*sin(depth*240.+sin(uv.x*67.)*2.);
+        float heat = 1.-exp(-depth*13.);
+        float ember = .83+.17*sin(uv.x*49.+sin(uv.y*43.)*3.);
+        color = vec3(.21,.075,.043)*strata*(.55+light);
+        color += vec3(.58,.14,.025)*exp(-depth*95.);
+        color += vec3(1.25,.30,.018)*heat*ember;
+        color += vec3(.4,.57,.16)*heat*heat*heat;
+        color *= smoothstep(0.,.16,phase);
+      } else {
+        color = texture2D(earth,uv).rgb*(.27+light*1.12);
+        color += vec3(.19,.52,1.)*pow(1.-N.z,3.)*(.36+light);
+        color += vec3(.015,.036,.068)*phase;
+        color += vec3(.35,.087,.012)*exp(-distanceToCut*17.)*phase;
       }
       gl_FragColor = vec4(color,1.);
     }
@@ -88,17 +69,16 @@ function earthStrip(canvas) {
   gl.enable(gl.DEPTH_TEST)
   gl.disable(gl.DITHER)
   const uniform = name => gl.getUniformLocation(program,name)
-  const phaseLoc = uniform('phase'), grabLoc = uniform('grab'), pullLoc = uniform('pull')
-  const tugLoc = uniform('tug'), pickLoc = uniform('picking')
+  const phaseLoc = uniform('phase')
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
   let offset = 0
-  for (const [name,size] of Object.entries({original:2,opened:2,along:1,bottom:1,wall:1})) {
+  for (const [name,size] of Object.entries({original:2,opened:2,bottom:1,wall:1,edge:1})) {
     const loc = gl.getAttribLocation(program,name)
     gl.enableVertexAttribArray(loc)
     gl.vertexAttribPointer(loc,size,gl.FLOAT,false,28,offset)
     offset += size*4
   }
-  let count = 0, phase = 0, loaded = false, frame = 0
+  let count = 0, surfaceCount = 0, phase = 0, loaded = false, frame = 0
 
   function cell(d,n) {
     let x = 0, y = 0
@@ -114,118 +94,151 @@ function earthStrip(canvas) {
     return [x,n-1-y]
   }
 
-  function setOrder(order) {
-    const n = 2 ** order
-    const cells = Array.from({length:n*n},(_,i)=>cell(i,n))
-    const data = []
-    const steps = Math.max(2,96/n)
-    const half = .31
+  // Consecutive children 4d..4d+3 traverse their parent's square in
+  // the correct orientation, so refined and coarse runs stay connected.
+  let order = 4, points = [], pointer = null, previous = []
+  const dirs = [[1,0],[0,1],[-1,0],[0,-1]]
+  function refine() {
+    const leaves = []
+    function visit(d,n,level) {
+      const [x,y] = cell(d,n)
+      const u = (x+.5)/n, v = (y+.5)/n
+      if (points.length && n<256 && level<4) {
+        const lat = (.5-v)*Math.PI, lon = (u-.5)*2*Math.PI-.15
+        const a = Math.cos(lat)*Math.sin(lon), b = Math.sin(lat), c = Math.cos(lat)*Math.cos(lon)
+        // Same camera as the vertex shader. Measure distance on the sphere
+        // so the brush cannot reach through the limb onto the far side.
+        const h = b*Math.cos(.39)-c*Math.sin(.39)
+        const px = a*Math.cos(.17)-h*Math.sin(.17)
+        const py = h*Math.cos(.17)+a*Math.sin(.17)
+        const pz = b*Math.sin(.39)+c*Math.cos(.39)
+        const radius = .32*Math.pow(.72,level)+2.9/n
+        const limit = 1-radius*radius/2
+        let hits = 0
+        for (const p of points) {
+          if (px*p.x+py*p.y+pz*p.z > limit && ++hits >= [1,6,13,22][level]) {
+            for (let j=0;j<4;j++) visit(4*d+j,n*2,level+1)
+            return
+          }
+        }
+      }
+      leaves.push({u,v,n,d})
+    }
+    const n = 2**order
+    for (let d=0;d<n*n;d++) visit(d,n,0)
+    if (leaves.length===previous.length &&
+        leaves.every((c,i)=>c.n===previous[i].n && c.d===previous[i].d)) return
+    previous = leaves
+    build(leaves)
+  }
+
+  function build(cells) {
+    const data = [], walls = []
     function quad(a,b,c,d) { data.push(...a,...b,...c,...a,...c,...d) }
     for (let i=0;i<cells.length;i++) {
-      const [x,y] = cells[i]
-      const dirs = [[1,0],[0,1],[-1,0],[0,-1]]
-      const link = dirs.map(([dx,dy]) => {
-        for (const sign of [-1,1]) {
-          const next = cells[i+sign]
-          if (next && next[0]===x+dx && next[1]===y+dy) return sign
-        }
-        return 0
-      })
-      // Keep a shared path coordinate along every bridge, including turns.
-      function vertex(u,v,bridge=-1,layer=0,wall=0) {
-        const dx = bridge===0 || bridge===2, dy = bridge===1 || bridge===3
-        const along = bridge>=0 ? link[bridge]*.5 :
-          .31*(Math.max(u,0)*link[0]+Math.max(v,0)*link[1]+
-               Math.max(-u,0)*link[2]+Math.max(-v,0)*link[3])
-        return [(x+.5+u*.5)/n,(y+.5+v*.5)/n,
-          (x+.5+u*(dx ? .5 : half))/n,(y+.5+v*(dy ? .5 : half))/n,i+along,layer,wall]
+      const {u,v,n} = cells[i]
+      const steps = Math.max(2,96/n)
+      const half = .365/n
+      const link = dirs.map(([dx,dy]) => [cells[i-1],cells[i+1]].find(next =>
+        next && (next.u-u)*dx+(next.v-v)*dy === .5/n+.5/next.n))
+      function vertex(x,y) {
+        const edge = Math.min(link[0]?2:1-x,link[1]?2:1-y,
+                              link[2]?2:1+x,link[3]?2:1+y,
+                              Math.hypot(1-Math.abs(x),1-Math.abs(y)))
+        return [u+x*.5/n,v+y*.5/n,u+x*half,v+y*half,0,0,edge]
       }
       const grid = Array.from({length:steps+1},(_,j)=>2*j/steps-1)
       for(let j=0;j<steps;j++) for(let k=0;k<steps;k++) {
         const a=grid[j], b=grid[j+1], c=grid[k], d=grid[k+1]
         quad(vertex(a,c),vertex(b,c),vertex(b,d),vertex(a,d))
       }
+      // Extrude each exposed edge radially, leaving the two path exits open.
+      function face(a,b) {
+        const A=a.slice(), B=b.slice()
+        A[5]=B[5]=1
+        const C=B.slice(), D=A.slice()
+        C[4]=D[4]=1
+        walls.push(...A,...B,...C,...A,...C,...D)
+      }
       dirs.forEach(([dx,dy],side)=>{
-        const edge = (t,outer=false,layer=0,wall=0) =>
-          vertex(dx-dy*t,dy+dx*t,outer?side:-1,layer,wall)
-        function face(a,b,outerA,outerB) {
-          quad(edge(a,outerA,0,1),edge(b,outerB,0,1),
-               edge(b,outerB,1,1),edge(a,outerA,1,1))
+        const next = link[side]
+        const edge = t => vertex(dx-dy*t,dy+dx*t)
+        // A coarse bridge tapers to the fine cell's port at a level change.
+        function port(t) {
+          const small = next.n>n ? next : cells[i]
+          const cx = dx ? u+dx*.5/n : small.u
+          const cy = dy ? v+dy*.5/n : small.v
+          return [cx-dy*t*.5/small.n,cy+dx*t*.5/small.n,
+                  cx-dy*t*.365/small.n,cy+dx*t*.365/small.n,0,0,1-Math.abs(t)]
         }
         for (let j=0;j<steps;j++) {
           const a=grid[j], b=grid[j+1]
-          if (link[side]) quad(edge(a),edge(b),edge(b,true),edge(a,true))
-          else face(a,b,false,false)
+          if (next) quad(edge(a),edge(b),port(b),port(a))
+          else face(edge(a),edge(b))
         }
-        if (link[side]) for (const t of [-1,1]) face(t,t,false,true)
+        if (next) for (const t of [-1,1]) face(edge(t),port(t))
       })
     }
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW)
-    gl.uniform1f(uniform('n'),n)
-    count = data.length/7
-    drag = null
+    const buffer = new Float32Array(data.length+walls.length)
+    buffer.set(data)
+    buffer.set(walls,data.length)
+    gl.bufferData(gl.ARRAY_BUFFER,buffer,gl.DYNAMIC_DRAW)
+    surfaceCount = data.length/7
+    count = buffer.length/7
     request()
   }
 
-  let drag = null
-  function render(picking=false) {
-    gl.uniform1f(phaseLoc,phase)
-    gl.uniform1i(pickLoc,picking)
-    gl.uniform1f(grabLoc,drag?.index ?? -100)
-    gl.uniform2f(pullLoc,drag?.x || 0,drag?.y || 0)
-    gl.uniform1f(tugLoc,Math.min(1,Math.hypot(drag?.x||0,drag?.y||0)*9))
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    gl.drawArrays(gl.TRIANGLES,0,count)
+  // A short history of brush samples makes dwell local. Drain the oldest
+  // samples first so the fine turns recede behind a moving pointer.
+  let timer = 0
+  function sample() {
+    timer=0
+    if (pointer) points.push(pointer)
+    if (!pointer || points.length>25) points.splice(0,pointer ? 1 : 2)
+    refine()
+    if (points.length && !(points.length===25 && points.every(p=>p===pointer))) {
+      timer=setTimeout(sample,90)
+    }
   }
+  function leave() {
+    pointer=null
+    if (points.length && !timer) sample()
+  }
+  function move(e) {
+    if (!e.isPrimary) return
+    const r=canvas.getBoundingClientRect()
+    const x=((e.clientX-r.left)/r.width*2-1)/.82
+    const y=(1-(e.clientY-r.top)/r.height*2)/.82
+    const z=1-x*x-y*y
+    if (z<0) return leave()
+    pointer={x,y,z:Math.sqrt(z)}
+    if (!timer) sample()
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if (e.isPrimary) canvas.setPointerCapture(e.pointerId)
+    move(e)
+  })
+  canvas.addEventListener('pointermove',move)
+  canvas.addEventListener('pointerup',e=>{ if (e.pointerType!=='mouse') leave() })
+  for (const event of ['pointerleave','pointercancel']) {
+    canvas.addEventListener(event,leave)
+  }
+  window.addEventListener('blur',leave)
+
   function request() {
-    if (loaded && !frame) frame = requestAnimationFrame(draw)
+    if (loaded && !frame) frame=requestAnimationFrame(draw)
   }
-  function draw(now) {
-    frame = 0
-    const size = Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2))
+  function draw() {
+    frame=0
+    const size=Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2))
     if (canvas.width!==size || canvas.height!==size) {
       canvas.width=canvas.height=size
       gl.viewport(0,0,size,size)
     }
-    if (drag && drag.id===null) {
-      // Closed-form damped spring keeps the return time independent of frame rate.
-      const t = Math.max(0, now-drag.released)/1000
-      const k = Math.exp(-5*t)*(Math.cos(14*t)+5/14*Math.sin(14*t))
-      drag.x = drag.dx*k
-      drag.y = drag.dy*k
-      if (t>1.6) drag=null
-      else request()
-    }
-    render()
+    gl.uniform1f(phaseLoc,phase)
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+    gl.drawArrays(gl.TRIANGLES,0,phase ? count : surfaceCount)
   }
-  // Pick the visible surface, even where the strip crosses itself.
-  canvas.addEventListener('pointerdown',e=>{
-    if (!loaded || !e.isPrimary || e.button!==0) return
-    const r=canvas.getBoundingClientRect()
-    render(true)
-    const pixel=new Uint8Array(4)
-    gl.readPixels(Math.floor((e.clientX-r.left)*canvas.width/r.width),
-      Math.floor((r.bottom-e.clientY)*canvas.height/r.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-    render()
-    const id=pixel[0]+256*pixel[1]
-    if (!id) return
-    canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,index:(id-1)/8,startX:e.clientX,startY:e.clientY,x:0,y:0}
-  })
-  canvas.addEventListener('pointermove',e=>{
-    if (drag?.id!==e.pointerId) return
-    drag.x=2*(e.clientX-drag.startX)/canvas.clientWidth
-    drag.y=2*(drag.startY-e.clientY)/canvas.clientWidth
-    request()
-  })
-  canvas.addEventListener('lostpointercapture',e=>{
-    if (drag?.id!==e.pointerId) return
-    drag.id=null
-    drag.dx=drag.x
-    drag.dy=drag.y
-    drag.released=performance.now()
-    request()
-  })
   new ResizeObserver(request).observe(canvas)
   const img = new Image()
   img.onload=()=>{
@@ -233,10 +246,11 @@ function earthStrip(canvas) {
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img)
     gl.generateMipmap(gl.TEXTURE_2D)
     loaded=true
+    onReady()
     request()
     canvas.closest('.instrument').classList.add('ready')
     canvas.closest('.instrument').querySelector('.controls').hidden=false
   }
   img.src='globe.jpg'
-  return {setOrder, setPhase(value){phase=value;request()}}
+  return {setOrder(value){order=value;refine()}, setPhase(value){if (phase!==value) {phase=value;request()}}}
 }

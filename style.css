@@ -79,12 +79,11 @@ details p {margin-top:20px}
 /* Earth to Hilbert */
 .instrument {min-width:0}
 .planet {aspect-ratio:1;margin:auto}
-.planet canvas {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.planet canvas {pointer-events:none;position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .ready .planet canvas {pointer-events:auto}
-.planet canvas:active {cursor:grabbing}
 .ready .planet img,.ready .planet svg {display:none}
 .controls {width:min(100%,406px);margin:auto;font:13px var(--mono)}
-.transport {display:flex;align-items:center;color:var(--amber)}
+.transport {display:flex;justify-content:center;align-items:center;color:var(--amber)}
 .transport button {
   background:none;border:none;color:inherit;padding:0;cursor:pointer;
   display:grid;place-items:center;width:38px;height:40px;font:20px var(--mono);
@@ -93,9 +92,8 @@ details p {margin-top:20px}
 .transport svg:not([fill]) {fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
 .transport button:hover {color:white}
 .transport button:disabled {opacity:.38;cursor:default}
-.transport input {min-width:0;flex:1;height:36px;margin:0 2px;cursor:ew-resize;accent-color:var(--amber)}
 .transport output {min-width:5ch;text-align:center;color:var(--paper)}
-#play {margin-right:6px}
+#replay {margin-right:6px}
 #less {margin-left:6px}
 .hint {text-align:center;font-size:12px;color:#a5b1c1;margin-top:4px}
 @media(max-width:680px){
