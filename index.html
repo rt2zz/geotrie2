@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How GeoTrie2 finds the ten nearest places on Earth. Explore the spatial index, search algorithm and benchmarks.">
+<meta name="theme-color" content="#030609">
+<meta property="og:image" content="https://rt2zz.github.io/geotrie2/earth.jpg">
+<title>GeoTrie2 — Exact nearby search</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<div class="banner">an earthy scenario set in the <a href="https://blood-lang.org/">blood multiverse ↗</a></div>
+<main>
+<header>
+<div class="intro">
+<div class="label">Exact spatial search</div>
+<h1>GeoTrie<em>2</em></h1>
+<p>Which ten places are closest to you?</p>
+<p>GeoTrie2 finds them without measuring the distance to every point on Earth.</p>
+<nav><a href="#method">How it works ↓</a><a href="#results">Benchmarks ↓</a></nav>
+</div>
+<div class="planet" aria-hidden="true">
+<img src="earth.jpg" width="1080" height="1080" alt="">
+<svg viewBox="0 0 500 500" fill="none" stroke="currentColor">
+<circle cx="250" cy="250" r="228" stroke-opacity=".38"/>
+<circle cx="250" cy="250" r="236" stroke-dasharray="1 9.3"/>
+<path d="M250 4v36m0 420v36M4 250h36m420 0h36"/>
+<circle cx="478" cy="250" r="3" fill="currentColor"/>
+</svg>
+</div>
+</header>
+<section id="results">
+<h2>Point benchmark · Generation 1</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Benchmark comparison">
+<table>
+<caption>Nearest 10 of 100,000 synthetic points · Times in µs</caption>
+<thead><tr><th scope="col">Query</th><th scope="col">GeoTrie2</th><th scope="col">nanoflann</th><th scope="col">Google S2</th><th scope="col">PostGIS</th></tr></thead>
+<tbody>
+<tr><th scope="row">Nearest · median</th><td><b>2.79</b></td><td>4.17</td><td>14.67</td><td>2,555.08</td></tr>
+<tr><th scope="row">Nearest · p99</th><td><b>3.67</b></td><td>4.58</td><td>18.88</td><td>3,106.83</td></tr>
+<tr><th scope="row">Common term · median</th><td><b>2.92</b></td><td>4.12</td><td>13.75</td><td>2,598.62</td></tr>
+<tr><th scope="row">Rare term · median</th><td>4.83</td><td><b>3.62</b></td><td>4.75</td><td>54.67</td></tr>
+<tr><th scope="row">Bytes per point</th><td><b>22.5</b></td><td>78.7</td><td>82.9</td><td>165.5</td></tr>
+</tbody></table>
+</div><footer><b>GeoTrie2’s index was 28.6% the size of nanoflann’s (71.4% fewer bytes).</b><br>Amber marks the lowest number in each row. All four returned the same ordered results.</footer>
+<a class="notes" href="#limits">Test conditions and limits ↓</a>
+</section>
+<section id="method"><h2>How it works</h2>
+<p class="lead">Read less data to find the same ten places.</p>
+<p>Once you’ve found ten places within a mile, you can skip any neighborhood that lies entirely beyond that mile. Both GeoTrie2 prototypes use this shortcut, called <b>branch and bound</b>.</p>
+<div class="layouts">
+<article>
+<svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
+<path d="M22 4v72M40 4v72M58 4v72M4 22h72M4 40h72M4 58h72" stroke="#32404d"/>
+<path d="M13 67H31V49H13V31V13H31V31H49V13H67V31V49H49V67H67" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="13" cy="67" r="4" fill="currentColor"/><circle cx="67" cy="67" r="4" fill="currentColor"/>
+</svg>
+<p><b>Space-filling curve</b>A path visits every cell on a map. Storing points in that order tends to keep neighbors close together in memory.</p>
+</article>
+<article>
+<svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
+<g stroke="currentColor" stroke-width="1.6"><rect x="6" y="6" width="68" height="68" rx="3"/><path d="M43 6v68M6 46h37M43 30h31M26 6v40"/><rect x="43" y="30" width="31" height="44" fill="#6a441b"/></g>
+<g fill="currentColor"><circle cx="13" cy="17" r="2.3"/><circle cx="19" cy="35" r="2.3"/><circle cx="34" cy="28" r="2.3"/><circle cx="35" cy="39" r="2.3"/><circle cx="18" cy="55" r="2.3"/><circle cx="31" cy="64" r="2.3"/><circle cx="53" cy="14" r="2.3"/><circle cx="65" cy="21" r="2.3"/><circle cx="50" cy="48" r="2.3"/><circle cx="63" cy="58" r="2.3"/></g>
+</svg>
+<p><b>Bounding-box tree</b>Nested boxes group nearby points. Searching the closest boxes first helps rule out more distant ones. The table above uses this design.</p>
+</article>
+</div>
+<p class="evidence">The two designs finished <b>within 5% of each other</b> on median nearest-ten time in both 100K-point trials. Both use bounding boxes to skip groups of points, even when a curve determines storage order.</p>
+</section>
+<section class="region">
+<svg viewBox="0 0 172 128" role="img" aria-label="A rectangular search area crosses a river, a road and part of a building footprint.">
+<path d="M-5 21L27 32 48 59 84 68 107 99 131 103 176 88" stroke="#325779" fill="none" stroke-width="10" stroke-linejoin="round"/>
+<path d="M-4 115L61 85 86 49 159 -4M74 66L175 26" stroke="#243140" stroke-width="9" fill="none"/>
+<path d="M-4 115L61 85 86 49 159 -4M74 66L175 26" stroke="#8ca1b2" stroke-width="2" fill="none"/>
+<g fill="#293847" stroke="#8295a7" stroke-width="1.5"><path d="M88 71L139 51 149 76 124 86 120 76 94 86Z"/><path d="M11 56H34V78H11Z"/><path d="M57 9H78V31H57Z"/></g>
+<rect x="46" y="39" width="67" height="54" fill="#f5b456" fill-opacity=".34" stroke="#ffbf66" stroke-width="2" stroke-dasharray="5 3"/>
+</svg>
+<div><h2>Beyond points</h2>
+<p class="lead">What crosses this patch of map?</p>
+<p>GeoTrie2’s geometry prototypes index roads and rivers as connected lines and building footprints as polygons. A road can cross the search area even when both endpoints lie outside it. The engine checks the segment itself.</p></div>
+</section>
+<section><h2>How fine can the grid get?</h2>
+<p class="lead">The method has no fixed minimum cell size.</p>
+<p>Each extra bit per axis halves the grid spacing. A later GeoTrie2 prototype uses 32 bits per axis to resolve positions just millimeters apart.</p>
+<p style="margin-top:10px"><b>Millimeter spacing doesn’t guarantee millimeter distance accuracy.</b> GeoTrie2 models Earth as a sphere. Even with perfect coordinates, a distance along that sphere can differ from one calculated on a more realistic ellipsoid. The source coordinates add their own uncertainty.</p>
+</section>
+<section><h2>Inside the tree prototype</h2>
+<p class="lead">How a search for the ten nearest cafés works</p>
+<div class="pipeline">
+<div><h3>Building the index</h3>
+<ol>
+<li><p><b>Put Earth in 3D.</b> Convert latitude and longitude to points on a unit sphere. Neighbors across the date line stay close together.</p></li>
+<li><p><b>Pack the tree into one file.</b> Split each group along its widest axis. Store each branch together so the engine can find its children by position, without pointers.</p></li>
+<li><p><b>Give each block its own scale.</b> Within a block of up to 64 places, three 16-bit coordinates take just six bytes per point. Store the original values separately.</p></li>
+<li><p><b>Group common terms.</b> Put “coffee” rows together within each block. A one-byte mask tells the search which common terms appear in each branch.</p></li>
+</ol></div>
+<div><h3>Answering the query</h3>
+<ol start="5">
+<li><p><b>Skip branches without coffee.</b> Check the mask before reading any places. For a rarer term, jump straight to its own list or tree.</p></li>
+<li><p><b>Visit promising boxes first.</b> Use vector instructions (SIMD) to compare distance bounds across 16 child boxes. Track the remaining choices at each level instead of maintaining a global priority queue.</p></li>
+<li><p><b>Cut down the shortlist.</b> Rank places by squared chord distance, the squared length of a straight line through the sphere. It gives the same order as surface distance without a square root.</p></li>
+<li><p><b>Resolve close calls.</b> If rounding could change the order or put a place across the search radius, the tree uses the original coordinates and the Haversine formula to calculate surface distance on the sphere.</p></li>
+</ol></div>
+</div>
+<p class="evidence"><b>What made the biggest difference?</b> In a separate million-point city test, shortlisting, integer sorting and simpler tree traversal cut median search time from 1,458 to 583 ns. Turning off explicit SIMD raised it to 709 ns.</p>
+</section>
+<details id="limits"><summary>Benchmarks &amp; limits</summary>
+<p><b>Tree optimizations.</b> The million-point test timed the nearest ten inside the process on an Apple M4. It took the best of 8 or 16 attempts per query, then the median across queries. These timings exclude communication overhead and aren’t directly comparable with the table.</p>
+<p><b>Geometry tests.</b> In a separate test on a flat coordinate grid, all three geometry prototypes matched an exhaustive check for 104 search windows over 100,000 synthetic objects. They also support 3D boxes and time-stamped paths. Polygon tests cover simple shapes without holes. The table measures point searches only.</p>
+<p><b>Resolution vs search radius.</b> Generation 3’s internal grid has roughly 2.1 mm spacing near the center of each projected cube face. Spacing varies across a face. The Generation 1 prototype in the table uses a separate printable address with a finest tier of 3 m. It searches the original coordinates, so that tier doesn’t limit search precision.</p>
+<p><b>One four-way test.</b> GeoTrie2 Generation 1 Hardware Opus, nanoflann 1.5.4, Google S2 0.10 and PostGIS 3.7.1. All four matched exhaustive spherical search on 32 origins with no filter, “coffee” and “shopab”. Three warm-up passes preceded ten timed passes per query. The p99 row shows the 99th percentile.</p>
+<p><b>What the clock includes.</b> Each request went through a local pipe to a persistent Linux client on Apple M4. PostGIS also used a local database socket and prepared SQL with a geography index. These are end-to-end timings for a small synthetic workload.</p>
+<p><b>Footprint.</b> GeoTrie2 counts its memory-mapped file on disk. PostGIS counts its table and indexes on disk. For nanoflann and Google S2 we counted the global and two term-specific indexes in RAM, including points. The percentage uses unrounded byte totals. It compares index sizes, not total RAM use.</p>
+<p><b>Curve vs tree.</b> In two earlier Apple M4 trials, Curve Opus took 7.71 and 7.83 µs at the median, versus 7.54 and 7.46 µs for Hardware Opus. Each timed ten passes over 32 origins, including local process communication. The prototypes differed in more than layout, so these results don’t isolate the contribution of any one optimization.</p>
+<p><b>Later prototype.</b> In a separate 1M-point urban test, Generation 4 precomputed candidate lists per cell. Its median latency was 167 ns vs 1,833 ns for nanoflann. Only one of 27 trials cleared 10× at both median and p99.</p>
+</details><footer class="end"><a href="#top">GeoTrie2 ↑</a><a href="https://github.com/mrdoob/three.js/blob/dev/examples/textures/planets/earth_atmos_2048.jpg">Earth texture · three.js ↗</a></footer>
+</main></body></html>
