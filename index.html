@@ -21,6 +21,7 @@
 <p>GeoTrie2 finds them without measuring the distance to every point on Earth.</p>
 <nav><a href="#method">How it works ↓</a><a href="#results">Benchmarks ↓</a></nav>
 </div>
+<div class="instrument">
 <div class="planet" aria-hidden="true">
 <img src="earth.jpg" width="1080" height="1080" alt="">
 <svg viewBox="0 0 500 500" fill="none" stroke="currentColor">
@@ -29,8 +30,30 @@
 <path d="M250 4v36m0 420v36M4 250h36m420 0h36"/>
 <circle cx="478" cy="250" r="3" fill="currentColor"/>
 </svg>
+<canvas></canvas>
+</div>
+<div class="controls" hidden>
+<div class="transport">
+<button id="play" aria-label="Pause animation"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 3h3v14H5zM12 3h3v14h-3z"/></svg></button>
+<button id="globe" aria-label="Show Earth"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="4" ry="8"/><path d="M2 10h16"/></svg></button>
+<input id="unfold" type="range" min="0" max="1000" value="0" aria-label="Unfurl Earth into a Hilbert curve">
+<button id="curve" aria-label="Show Hilbert curve"><svg viewBox="0 0 20 20"><path d="M2.5 17.5h5v-5h-5v-10h5v5h5v-5h5v10h-5v5h5"/></svg></button>
+<button id="less" aria-label="Decrease resolution">−</button>
+<output id="grid" aria-label="Grid resolution"></output>
+<button id="more" aria-label="Increase resolution">+</button>
+</div>
+<div class="hint">
+<select id="riff" aria-label="Animation style">
+<option value="atlas">Atlas</option>
+<option value="spring">Spring</option>
+</select>
+<span>Drag the Hilbert curve and let go</span>
+</div>
+</div>
 </div>
 </header>
+<script src="astra.js"></script>
+<script src="hero.js"></script>
 <section id="results">
 <h2>Point benchmark · Generation 1</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Benchmark comparison">
@@ -57,7 +80,7 @@
 <path d="M13 67H31V49H13V31V13H31V31H49V13H67V31V49H49V67H67" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
 <circle cx="13" cy="67" r="4" fill="currentColor"/><circle cx="67" cy="67" r="4" fill="currentColor"/>
 </svg>
-<p><b>Space-filling curve</b>A path visits every cell on a map. Storing points in that order tends to keep neighbors close together in memory.</p>
+<p><b>Space-filling curve</b>The Hilbert curve above visits every cell in a square grid once. Storing points in that order tends to keep neighbors close together in memory.</p>
 </article>
 <article>
 <svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
